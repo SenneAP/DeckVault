@@ -1,31 +1,67 @@
-import { StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useDecks } from '../../context/DeckContext';
+import { DeckCard } from '../../components/DeckCard';
+import { SearchBar } from '../../components/SearchBar';
+import { CreateDeckModal } from '../../components/CreateDeckModal';
+import { styles } from '@/styles/MyDecksScreen.styles';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+export default function MyDecksScreen() {
+  const { decks, createDeck } = useDecks();
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [modalVisible, setModalVisible] = useState(false);
 
-export default function TabOneScreen() {
+  const filteredDecks = decks.filter((d) =>
+    d.name.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleCreateDeck = (name: string) => {
+    const newId = createDeck(name);
+    setModalVisible(false);
+    router.push(`/decks/${newId}`);
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
-    </View>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.content}>
+        <Text style={styles.header}>Mijn Decks</Text>
+
+        <SearchBar
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Zoek een deck..."
+        />
+
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={() => setModalVisible(true)}
+        >
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.primaryButtonText}>Nieuw deck maken</Text>
+        </TouchableOpacity>
+
+        <FlatList
+          data={filteredDecks}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <DeckCard
+              deck={item}
+              onPress={() => router.push(`/decks/${item.id}`)}
+            />
+          )}
+          contentContainerStyle={{ paddingBottom: 24 }}
+        />
+      </View>
+
+      <CreateDeckModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onCreate={handleCreateDeck}
+      />
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
-  },
-});

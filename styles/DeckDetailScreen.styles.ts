@@ -1,0 +1,48 @@
+import { StyleSheet } from 'react-native';
+
+export const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F9FAFB', padding: 16 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  headerCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  title: { fontSize: 22, fontWeight: '800', color: '#111827' },
+  subtitle: { fontSize: 13, color: '#6B7280', marginTop: 4 },
+  addCardsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    height: 46,
+    gap: 6,
+    marginBottom: 14,
+  },
+  addCardsText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#E5E7EB',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 14,
+  },
+  tabBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  tabBtnActive: { backgroundColor: '#FFFFFF' },
+  tabText: { fontSize: 13, fontWeight: '600', color: '#4B5563' },
+  tabTextActive: { color: '#007AFF', fontWeight: '700' },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 8,
+    gap: 8,
+  },
+  sectionDot: { width: 10, height: 10, borderRadius: 5 },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  emptyText: { textAlign: 'center', color: '#6B7280', marginTop: 32 },
+});
