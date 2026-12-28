@@ -72,7 +72,7 @@ export default function CardsScreen() {
         <SearchBar
           value={search}
           onChangeText={setSearch}
-          placeholder="Zoek een kaart (bv. Blue-Eyes)..."
+          placeholder="Zoek een kaart."
         />
 
         <CardFilterChips selected={selectedFilter} onSelect={setSelectedFilter} />
