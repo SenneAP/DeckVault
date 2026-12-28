@@ -19,10 +19,12 @@ export default function MyDecksScreen() {
     d.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleCreateDeck = (name: string) => {
-    const newId = createDeck(name);
+  const handleCreateDeck = async (name: string) => {
+    const newId = await createDeck(name);
     setModalVisible(false);
-    router.push(`/decks/${newId}`);
+    if (newId) {
+      router.push(`/decks/${newId}`);
+    }
   };
 
   return (

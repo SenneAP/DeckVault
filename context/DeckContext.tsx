@@ -1,103 +1,189 @@
-import React, { createContext, useContext, useState } from 'react';
-import { Deck, YuGiOhCard } from '../types';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { Deck, DeckCardEntry, YuGiOhCard } from '../types';
 
 interface DeckContextType {
   decks: Deck[];
-  createDeck: (name: string) => string;
+  loading: boolean;
+  createDeck: (name: string) => Promise<string | null>;
+  deleteDeck: (deckId: string) => Promise<void>;
   getDeckById: (id: string) => Deck | undefined;
-  addCardToDeck: (deckId: string, card: YuGiOhCard) => void;
-  updateCardQuantity: (deckId: string, cardId: number, delta: number) => void;
+  addCardToDeck: (deckId: string, card: YuGiOhCard) => Promise<void>;
+  updateCardQuantity: (deckId: string, cardId: number, delta: number) => Promise<void>;
+  refreshDecks: () => Promise<void>;
 }
 
 const DeckContext = createContext<DeckContextType | undefined>(undefined);
 
-const INITIAL_DECKS: Deck[] = [
-  {
-    id: '1',
-    name: 'Blue-Eyes Deck',
-    updatedAt: '05/10/2026',
-    coverImage: 'https://images.ygoprodeck.com/images/cards_small/89631139.jpg',
-    cards: [],
-  },
-  {
-    id: '2',
-    name: 'Dark Magician',
-    updatedAt: '12/10/2026',
-    coverImage: 'https://images.ygoprodeck.com/images/cards_small/46986414.jpg',
-    cards: [],
-  },
-];
-
 export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [decks, setDecks] = useState<Deck[]>(INITIAL_DECKS);
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const createDeck = (name: string): string => {
-    const newId = Date.now().toString();
-    const today = new Date().toLocaleDateString('nl-BE');
+  const refreshDecks = async () => {
+    try {
+      setLoading(true);
+      const { data: decksData, error: decksError } = await supabase
+        .from('decks')
+        .select('*, deck_cards(*)')
+        .order('updated_at', { ascending: false });
+
+      if (decksError) throw decksError;
+
+      const mappedDecks: Deck[] = (decksData || []).map((d: any) => ({
+        id: d.id,
+        name: d.name,
+        updatedAt: new Date(d.updated_at).toLocaleDateString('nl-BE'),
+        coverImage: d.cover_image || undefined,
+        cards: (d.deck_cards || []).map((dc: any): DeckCardEntry => ({
+          card: dc.card_data,
+          quantity: dc.quantity,
+          section: dc.section,
+        })),
+      }));
+
+      setDecks(mappedDecks);
+    } catch (error) {
+      console.error('Fout bij ophalen decks uit Supabase:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshDecks();
+  }, []);
+
+  const createDeck = async (name: string): Promise<string | null> => {
+    const cleanName = name.trim() || 'Nieuw Deck';
+    const { data, error } = await supabase
+      .from('decks')
+      .insert({ name: cleanName })
+      .select()
+      .single();
+
+    if (error || !data) {
+      console.error('Fout bij aanmaken deck:', error);
+      return null;
+    }
+
     const newDeck: Deck = {
-      id: newId,
-      name: name.trim() || 'Nieuw Deck',
-      updatedAt: today,
+      id: data.id,
+      name: data.name,
+      updatedAt: new Date(data.updated_at).toLocaleDateString('nl-BE'),
       cards: [],
     };
     setDecks((prev) => [newDeck, ...prev]);
-    return newId;
+    return data.id;
+  };
+
+  const deleteDeck = async (deckId: string) => {
+    const { error } = await supabase.from('decks').delete().eq('id', deckId);
+    if (error) {
+      console.error('Fout bij verwijderen deck:', error);
+      return;
+    }
+    setDecks((prev) => prev.filter((d) => d.id !== deckId));
   };
 
   const getDeckById = (id: string) => decks.find((d) => d.id === id);
 
-  const addCardToDeck = (deckId: string, card: YuGiOhCard) => {
+  const addCardToDeck = async (deckId: string, card: YuGiOhCard) => {
+    const deck = getDeckById(deckId);
+    if (!deck) return;
+
     const isExtraDeck =
       card.type.includes('Fusion') ||
       card.type.includes('Synchro') ||
       card.type.includes('XYZ') ||
       card.type.includes('Link');
+    const section: 'main' | 'extra' = isExtraDeck ? 'extra' : 'main';
 
+    const existing = deck.cards.find((c) => c.card.id === card.id);
+    const newQuantity = existing ? Math.min(3, existing.quantity + 1) : 1;
+
+    // 1. Kaart opslaan/updaten in deck_cards
+    const { error } = await supabase.from('deck_cards').upsert(
+      {
+        deck_id: deckId,
+        card_id: card.id,
+        quantity: newQuantity,
+        section,
+        card_data: card,
+      },
+      { onConflict: 'deck_id,card_id' }
+    );
+
+    if (error) {
+      console.error('Fout bij toevoegen kaart:', error);
+      return;
+    }
+
+    // 2. Cover & updated_at van het deck updaten
+    const coverImage = deck.coverImage || card.card_images[0]?.image_url_small;
+    await supabase
+      .from('decks')
+      .update({ updated_at: new Date().toISOString(), cover_image: coverImage })
+      .eq('id', deckId);
+
+    // 3. Lokale state bijwerken
     setDecks((prev) =>
-      prev.map((deck) => {
-        if (deck.id !== deckId) return deck;
-        const existingIndex = deck.cards.findIndex((c) => c.card.id === card.id);
-        let updatedCards = [...deck.cards];
-
-        if (existingIndex >= 0) {
-          if (updatedCards[existingIndex].quantity < 3) {
-            updatedCards[existingIndex] = {
-              ...updatedCards[existingIndex],
-              quantity: updatedCards[existingIndex].quantity + 1,
-            };
-          }
-        } else {
-          updatedCards.push({
-            card,
-            quantity: 1,
-            section: isExtraDeck ? 'extra' : 'main',
-          });
-        }
+      prev.map((d) => {
+        if (d.id !== deckId) return d;
+        const updatedCards = existing
+          ? d.cards.map((c) =>
+              c.card.id === card.id ? { ...c, quantity: newQuantity } : c
+            )
+          : [...d.cards, { card, quantity: 1, section }];
 
         return {
-          ...deck,
+          ...d,
           updatedAt: new Date().toLocaleDateString('nl-BE'),
-          coverImage: deck.coverImage || card.card_images[0]?.image_url_small,
+          coverImage,
           cards: updatedCards,
         };
       })
     );
   };
 
-  const updateCardQuantity = (deckId: string, cardId: number, delta: number) => {
+  const updateCardQuantity = async (
+    deckId: string,
+    cardId: number,
+    delta: number
+  ) => {
+    const deck = getDeckById(deckId);
+    const existing = deck?.cards.find((c) => c.card.id === cardId);
+    if (!deck || !existing) return;
+
+    const newQuantity = Math.min(3, existing.quantity + delta);
+
+    if (newQuantity <= 0) {
+      await supabase
+        .from('deck_cards')
+        .delete()
+        .eq('deck_id', deckId)
+        .eq('card_id', cardId);
+    } else {
+      await supabase
+        .from('deck_cards')
+        .update({ quantity: newQuantity })
+        .eq('deck_id', deckId)
+        .eq('card_id', cardId);
+    }
+
+    await supabase
+      .from('decks')
+      .update({ updated_at: new Date().toISOString() })
+      .eq('id', deckId);
+
     setDecks((prev) =>
-      prev.map((deck) => {
-        if (deck.id !== deckId) return deck;
-        const updatedCards = deck.cards
-          .map((entry) =>
-            entry.card.id === cardId
-              ? { ...entry, quantity: Math.min(3, entry.quantity + delta) }
-              : entry
-          )
-          .filter((entry) => entry.quantity > 0);
+      prev.map((d) => {
+        if (d.id !== deckId) return d;
+        const updatedCards = d.cards
+          .map((c) => (c.card.id === cardId ? { ...c, quantity: newQuantity } : c))
+          .filter((c) => c.quantity > 0);
 
         return {
-          ...deck,
+          ...d,
           updatedAt: new Date().toLocaleDateString('nl-BE'),
           cards: updatedCards,
         };
@@ -107,7 +193,16 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <DeckContext.Provider
-      value={{ decks, createDeck, getDeckById, addCardToDeck, updateCardQuantity }}
+      value={{
+        decks,
+        loading,
+        createDeck,
+        deleteDeck,
+        getDeckById,
+        addCardToDeck,
+        updateCardQuantity,
+        refreshDecks,
+      }}
     >
       {children}
     </DeckContext.Provider>
