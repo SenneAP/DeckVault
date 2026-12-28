@@ -43,7 +43,7 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setDecks(mappedDecks);
     } catch (error) {
-      console.error('Fout bij ophalen decks uit Supabase:', error);
+      console.error('Fout bij ophalen decks uit Supabase:', JSON.stringify(error, null, 2));
     } finally {
       setLoading(false);
     }
