@@ -4,19 +4,26 @@ import {
   Text,
   TouchableOpacity,
   FlatList,
-  SectionList
+  SectionList,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useDecks } from '../../context/DeckContext';
 import { DeckCardRow } from '../../components/DeckCardRow';
-import { styles } from '@/styles/DeckDetailScreen.styles';
+import { EditDeckModal } from '../../components/EditDeckModal';
+import { exportDeckToPdf } from '../../lib/deckPdf';
+import { styles } from '../../styles/DeckDetailScreen.styles';
 
 export default function DeckDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { getDeckById, updateCardQuantity } = useDecks();
+  const { getDeckById, updateCardQuantity, updateDeck } = useDecks();
+
   const [activeTab, setActiveTab] = useState<'main' | 'extra'>('main');
+  const [editVisible, setEditVisible] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const deck = getDeckById(id);
 
@@ -56,24 +63,90 @@ export default function DeckDetailScreen() {
       params: { id: cardId.toString(), deckId: deck.id },
     });
 
+  const handleExportPdf = async () => {
+    setExporting(true);
+    await exportDeckToPdf(deck);
+    setExporting(false);
+  };
+
   return (
     <View style={styles.container}>
-      <View style={styles.headerCard}>
-        <Text style={styles.title}>{deck.name}</Text>
-        <Text style={styles.subtitle}>
-          Main Deck: {mainCount}/60 • Extra Deck: {extraCount}/15
-        </Text>
+      <View
+        style={[
+          styles.headerCard,
+          { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        ]}
+      >
+        <Image
+          source={{
+            uri:
+              deck.coverImage ||
+              'https://images.ygoprodeck.com/images/cards_small/89631139.jpg',
+          }}
+          style={{
+            width: 60,
+            height: 60,
+            borderRadius: 10,
+            backgroundColor: '#F3F4F6',
+          }}
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            {deck.name}
+          </Text>
+          <Text style={styles.subtitle}>
+            Main Deck: {mainCount}/60 • Extra Deck: {extraCount}/15
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => setEditVisible(true)}
+          style={{
+            padding: 8,
+            borderRadius: 10,
+            backgroundColor: '#EFF6FF',
+          }}
+        >
+          <Ionicons name="pencil" size={20} color="#007AFF" />
+        </TouchableOpacity>
       </View>
 
-      <TouchableOpacity
-        style={styles.addCardsBtn}
-        onPress={() =>
-          router.push({ pathname: '/(tabs)/cards', params: { deckId: deck.id } })
-        }
-      >
-        <Ionicons name="add" size={20} color="#FFFFFF" />
-        <Text style={styles.addCardsText}>Kaarten toevoegen</Text>
-      </TouchableOpacity>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        <TouchableOpacity
+          style={[styles.addCardsBtn, { flex: 1, marginBottom: 0 }]}
+          onPress={() =>
+            router.push({ pathname: '/(tabs)/cards', params: { deckId: deck.id } })
+          }
+        >
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.addCardsText}>Kaarten toevoegen</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handleExportPdf}
+          disabled={exporting}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#FFFFFF',
+            borderRadius: 12,
+            height: 46,
+            paddingHorizontal: 14,
+            gap: 6,
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+          }}
+        >
+          {exporting ? (
+            <ActivityIndicator size="small" color="#007AFF" />
+          ) : (
+            <Ionicons name="document-text-outline" size={20} color="#007AFF" />
+          )}
+          <Text style={{ color: '#007AFF', fontSize: 15, fontWeight: '700' }}>
+            PDF
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={styles.tabContainer}>
         <TouchableOpacity
@@ -144,6 +217,14 @@ export default function DeckDetailScreen() {
           contentContainerStyle={{ paddingBottom: 24 }}
         />
       )}
+
+      <EditDeckModal
+        visible={editVisible}
+        initialName={deck.name}
+        initialImage={deck.coverImage}
+        onClose={() => setEditVisible(false)}
+        onSave={(newName, newImage) => updateDeck(deck.id, newName, newImage)}
+      />
     </View>
   );
 }

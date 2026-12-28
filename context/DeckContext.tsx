@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, uploadDeckCover } from '../lib/supabase';
 import { Deck, DeckCardEntry, YuGiOhCard } from '../types';
 
 interface DeckContextType {
@@ -7,6 +7,7 @@ interface DeckContextType {
   loading: boolean;
   createDeck: (name: string) => Promise<string | null>;
   deleteDeck: (deckId: string) => Promise<void>;
+  updateDeck: (deckId: string, name: string, coverImage?: string) => Promise<void>;
   getDeckById: (id: string) => Deck | undefined;
   addCardToDeck: (deckId: string, card: YuGiOhCard) => Promise<void>;
   updateCardQuantity: (deckId: string, cardId: number, delta: number) => Promise<void>;
@@ -85,6 +86,51 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setDecks((prev) => prev.filter((d) => d.id !== deckId));
   };
 
+  const updateDeck = async (
+    deckId: string,
+    name: string,
+    coverImage?: string
+  ) => {
+    const cleanName = name.trim() || 'Nieuw Deck';
+    const updates: { name: string; updated_at: string; cover_image?: string } = {
+      name: cleanName,
+      updated_at: new Date().toISOString(),
+    };
+
+    let finalCoverImage = coverImage;
+
+    if (coverImage !== undefined) {
+      const uploadedUrl = await uploadDeckCover(deckId, coverImage);
+      if (uploadedUrl) {
+        finalCoverImage = uploadedUrl;
+        updates.cover_image = uploadedUrl;
+      }
+    }
+
+    const { error } = await supabase
+      .from('decks')
+      .update(updates)
+      .eq('id', deckId);
+
+    if (error) {
+      console.error('Fout bij bijwerken deck:', error);
+      return;
+    }
+
+    setDecks((prev) =>
+      prev.map((d) =>
+        d.id === deckId
+          ? {
+              ...d,
+              name: cleanName,
+              coverImage: finalCoverImage !== undefined ? finalCoverImage : d.coverImage,
+              updatedAt: new Date().toLocaleDateString('nl-BE'),
+            }
+          : d
+      )
+    );
+  };
+
   const getDeckById = (id: string) => decks.find((d) => d.id === id);
 
   const addCardToDeck = async (deckId: string, card: YuGiOhCard) => {
@@ -101,7 +147,6 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = deck.cards.find((c) => c.card.id === card.id);
     const newQuantity = existing ? Math.min(3, existing.quantity + 1) : 1;
 
-    // 1. Kaart opslaan/updaten in deck_cards
     const { error } = await supabase.from('deck_cards').upsert(
       {
         deck_id: deckId,
@@ -118,14 +163,12 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // 2. Cover & updated_at van het deck updaten
     const coverImage = deck.coverImage || card.card_images[0]?.image_url_small;
     await supabase
       .from('decks')
       .update({ updated_at: new Date().toISOString(), cover_image: coverImage })
       .eq('id', deckId);
 
-    // 3. Lokale state bijwerken
     setDecks((prev) =>
       prev.map((d) => {
         if (d.id !== deckId) return d;
@@ -198,6 +241,7 @@ export const DeckProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         createDeck,
         deleteDeck,
+        updateDeck,
         getDeckById,
         addCardToDeck,
         updateCardQuantity,
