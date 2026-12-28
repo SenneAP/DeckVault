@@ -11,6 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useDecks } from '../../context/DeckContext';
+import { useTheme } from '../../context/ThemeContext';
 import { DeckCardRow } from '../../components/DeckCardRow';
 import { EditDeckModal } from '../../components/EditDeckModal';
 import { exportDeckToPdf } from '../../lib/deckPdf';
@@ -20,6 +21,7 @@ export default function DeckDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { getDeckById, updateCardQuantity, updateDeck } = useDecks();
+  const { colors, isDark } = useTheme();
 
   const [activeTab, setActiveTab] = useState<'main' | 'extra'>('main');
   const [editVisible, setEditVisible] = useState(false);
@@ -29,8 +31,8 @@ export default function DeckDetailScreen() {
 
   if (!deck) {
     return (
-      <View style={styles.center}>
-        <Text>Deck niet gevonden.</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <Text style={{ color: colors.text }}>Deck niet gevonden.</Text>
       </View>
     );
   }
@@ -70,11 +72,17 @@ export default function DeckDetailScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View
         style={[
           styles.headerCard,
-          { flexDirection: 'row', alignItems: 'center', gap: 12 },
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          },
         ]}
       >
         <Image
@@ -87,14 +95,14 @@ export default function DeckDetailScreen() {
             width: 60,
             height: 60,
             borderRadius: 10,
-            backgroundColor: '#F3F4F6',
+            backgroundColor: colors.border,
           }}
         />
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
             {deck.name}
           </Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { color: colors.subtext }]}>
             Main Deck: {mainCount}/60 • Extra Deck: {extraCount}/15
           </Text>
         </View>
@@ -103,16 +111,19 @@ export default function DeckDetailScreen() {
           style={{
             padding: 8,
             borderRadius: 10,
-            backgroundColor: '#EFF6FF',
+            backgroundColor: isDark ? '#1E3A5F' : '#EFF6FF',
           }}
         >
-          <Ionicons name="pencil" size={20} color="#007AFF" />
+          <Ionicons name="pencil" size={20} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <TouchableOpacity
-          style={[styles.addCardsBtn, { flex: 1, marginBottom: 0 }]}
+          style={[
+            styles.addCardsBtn,
+            { backgroundColor: colors.primary, flex: 1, marginBottom: 0 },
+          ]}
           onPress={() =>
             router.push({ pathname: '/(tabs)/cards', params: { deckId: deck.id } })
           }
@@ -128,40 +139,69 @@ export default function DeckDetailScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
+            backgroundColor: colors.card,
             borderRadius: 12,
             height: 46,
             paddingHorizontal: 14,
             gap: 6,
             borderWidth: 1,
-            borderColor: '#E5E7EB',
+            borderColor: colors.border,
           }}
         >
           {exporting ? (
-            <ActivityIndicator size="small" color="#007AFF" />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
-            <Ionicons name="document-text-outline" size={20} color="#007AFF" />
+            <Ionicons
+              name="document-text-outline"
+              size={20}
+              color={colors.primary}
+            />
           )}
-          <Text style={{ color: '#007AFF', fontSize: 15, fontWeight: '700' }}>
+          <Text
+            style={{ color: colors.primary, fontSize: 15, fontWeight: '700' }}
+          >
             PDF
           </Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.tabContainer}>
+      <View
+        style={[
+          styles.tabContainer,
+          { backgroundColor: isDark ? '#1E293B' : '#E5E7EB' },
+        ]}
+      >
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'main' && styles.tabBtnActive]}
+          style={[
+            styles.tabBtn,
+            activeTab === 'main' && { backgroundColor: isDark ? '#0F172A' : '#FFFFFF' },
+          ]}
           onPress={() => setActiveTab('main')}
         >
-          <Text style={[styles.tabText, activeTab === 'main' && styles.tabTextActive]}>
+          <Text
+            style={[
+              styles.tabText,
+              { color: activeTab === 'main' ? colors.primary : colors.subtext },
+              activeTab === 'main' && { fontWeight: '700' },
+            ]}
+          >
             Main Deck ({mainCount})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'extra' && styles.tabBtnActive]}
+          style={[
+            styles.tabBtn,
+            activeTab === 'extra' && { backgroundColor: isDark ? '#0F172A' : '#FFFFFF' },
+          ]}
           onPress={() => setActiveTab('extra')}
         >
-          <Text style={[styles.tabText, activeTab === 'extra' && styles.tabTextActive]}>
+          <Text
+            style={[
+              styles.tabText,
+              { color: activeTab === 'extra' ? colors.primary : colors.subtext },
+              activeTab === 'extra' && { fontWeight: '700' },
+            ]}
+          >
             Extra Deck ({extraCount})
           </Text>
         </TouchableOpacity>
@@ -183,13 +223,13 @@ export default function DeckDetailScreen() {
           renderSectionHeader={({ section: { title, count, color } }) => (
             <View style={styles.sectionHeader}>
               <View style={[styles.sectionDot, { backgroundColor: color }]} />
-              <Text style={styles.sectionTitle}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 {title} ({count})
               </Text>
             </View>
           )}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyText, { color: colors.subtext }]}>
               Nog geen kaarten in je Main Deck.
             </Text>
           }
@@ -210,7 +250,7 @@ export default function DeckDetailScreen() {
             />
           )}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>
+            <Text style={[styles.emptyText, { color: colors.subtext }]}>
               Nog geen kaarten in je Extra Deck.
             </Text>
           }

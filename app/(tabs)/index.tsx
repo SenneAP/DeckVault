@@ -4,13 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useDecks } from '../../context/DeckContext';
+import { useTheme } from '../../context/ThemeContext';
 import { DeckCard } from '../../components/DeckCard';
 import { SearchBar } from '../../components/SearchBar';
 import { CreateDeckModal } from '../../components/CreateDeckModal';
-import { styles } from '@/styles/MyDecksScreen.styles';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
+import { styles } from '../../styles/MyDecksScreen.styles';
 
 export default function MyDecksScreen() {
   const { decks, createDeck } = useDecks();
+  const { colors } = useTheme();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
@@ -28,9 +31,24 @@ export default function MyDecksScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <View style={styles.content}>
-        <Text style={styles.header}>Mijn Decks</Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 14,
+          }}
+        >
+          <Text style={[styles.header, { color: colors.text, marginBottom: 0 }]}>
+            Mijn Decks
+          </Text>
+          <ThemeToggleButton />
+        </View>
 
         <SearchBar
           value={search}
@@ -39,7 +57,7 @@ export default function MyDecksScreen() {
         />
 
         <TouchableOpacity
-          style={styles.primaryButton}
+          style={[styles.primaryButton, { backgroundColor: colors.primary }]}
           onPress={() => setModalVisible(true)}
         >
           <Ionicons name="add" size={20} color="#FFFFFF" />

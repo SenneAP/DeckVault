@@ -1,10 +1,22 @@
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { DeckProvider } from '../context/DeckContext';
+import { ThemeProvider, useTheme } from '../context/ThemeContext';
 
-export default function RootLayout() {
+function RootStack() {
+  const { isDark, colors } = useTheme();
+
   return (
-    <DeckProvider>
-      <Stack screenOptions={{ headerShown: false }}>
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          headerStyle: { backgroundColor: colors.card },
+          headerTintColor: colors.text,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="decks/[id]"
@@ -15,6 +27,16 @@ export default function RootLayout() {
           options={{ headerShown: true, title: 'Kaartdetails' }}
         />
       </Stack>
-    </DeckProvider>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <DeckProvider>
+        <RootStack />
+      </DeckProvider>
+    </ThemeProvider>
   );
 }

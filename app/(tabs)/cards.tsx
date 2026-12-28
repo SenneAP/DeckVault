@@ -4,21 +4,24 @@ import {
   Text,
   FlatList,
   ActivityIndicator,
-  Alert
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDecks } from '../../context/DeckContext';
+import { useTheme } from '../../context/ThemeContext';
 import { CardItem } from '../../components/CardItem';
 import { SearchBar } from '../../components/SearchBar';
 import { CARD_FILTERS, CardFilterChips } from '../../components/CardFilterChips';
+import { ThemeToggleButton } from '../../components/ThemeToggleButton';
 import { YuGiOhCard } from '../../types';
-import { styles } from '@/styles/CardsScreen.styles';
+import { styles } from '../../styles/CardsScreen.styles';
 
 export default function CardsScreen() {
   const { deckId } = useLocalSearchParams<{ deckId?: string }>();
   const router = useRouter();
   const { addCardToDeck, getDeckById } = useDecks();
+  const { colors } = useTheme();
 
   const [cards, setCards] = useState<YuGiOhCard[]>([]);
   const [search, setSearch] = useState('');
@@ -52,7 +55,10 @@ export default function CardsScreen() {
 
   const handleAdd = (card: YuGiOhCard) => {
     if (!deckId) {
-      Alert.alert('Kies eerst een deck', 'Open eerst een deck om kaarten toe te voegen.');
+      Alert.alert(
+        'Kies eerst een deck',
+        'Open eerst een deck om kaarten toe te voegen.'
+      );
       return;
     }
     addCardToDeck(deckId, card);
@@ -60,11 +66,27 @@ export default function CardsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       <View style={styles.content}>
-        <Text style={styles.header}>Kaarten zoeken</Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 6,
+          }}
+        >
+          <Text style={[styles.header, { color: colors.text, marginBottom: 0 }]}>
+            Kaarten zoeken
+          </Text>
+          <ThemeToggleButton />
+        </View>
+
         {activeDeck && (
-          <Text style={styles.banner}>
+          <Text style={[styles.banner, { color: colors.primary }]}>
             Toevoegen aan: <Text style={{ fontWeight: '700' }}>{activeDeck.name}</Text>
           </Text>
         )}
@@ -72,13 +94,17 @@ export default function CardsScreen() {
         <SearchBar
           value={search}
           onChangeText={setSearch}
-          placeholder="Zoek een kaart."
+          placeholder="Zoek een kaart (bv. Blue-Eyes)..."
         />
 
         <CardFilterChips selected={selectedFilter} onSelect={setSelectedFilter} />
 
         {loading ? (
-          <ActivityIndicator size="large" color="#007AFF" style={{ marginTop: 32 }} />
+          <ActivityIndicator
+            size="large"
+            color={colors.primary}
+            style={{ marginTop: 32 }}
+          />
         ) : (
           <FlatList
             data={cards}
@@ -96,7 +122,7 @@ export default function CardsScreen() {
               />
             )}
             ListEmptyComponent={
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyText, { color: colors.subtext }]}>
                 Geen kaarten gevonden voor deze filter.
               </Text>
             }
